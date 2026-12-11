@@ -92,6 +92,10 @@ class Settings:
             if key in cls.__dataclass_fields__ and key != "rules"
         }
         settings = cls(**known)
+        # A config written by another tool may hold a bare model name or API keys.
+        # A Hugging Face id always contains a slash; anything else is not usable here.
+        if "/" not in settings.model:
+            settings.model = MODEL_ID
         settings.rules = load_rules(rules_path)
         return settings
 

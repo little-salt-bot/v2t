@@ -25,6 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("settings", help="open the settings window")
     sub.add_parser("devices", help="list input devices")
     sub.add_parser("paths", help="show file locations")
+    sub.add_parser("doctor", help="check audio, keyboard, model and config")
 
     replace = sub.add_parser("replace", help="apply the rules to stdin")
     replace.add_argument("--file", help="apply the rules to a file")
@@ -46,6 +47,10 @@ def main(argv: list[str] | None = None) -> int:
 
         print(list_devices())
         return 0
+    if args.command == "doctor":
+        from .doctor import main as doctor_main
+
+        return doctor_main()
     if args.command == "paths":
         print(f"config:       {paths.config_file()}")
         print(f"replacements: {paths.replacements_file()}")

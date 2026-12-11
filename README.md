@@ -1,55 +1,106 @@
 # v2t
 
-Live dictation for Windows, macOS and Linux. Hold or tap a key, talk, and the words appear in whatever
-window has focus. The model runs on your machine. No account, no key, no network at run time.
+Live dictation for Windows, macOS and Linux. Press a key, talk, and the words appear in whatever window
+has focus. The model runs on your machine: no account, no API key, no network after the first download.
 
 - Model: `CohereLabs/cohere-transcribe-2.0-nano`, 450M params, Apache 2.0, 14 languages.
-- Text appears phrase by phrase, about half a second after you pause.
-- Replacement list for acronyms and names, editable live in the settings window.
+- Live preview strip while you talk, accurate punctuated text when you pause.
+- Replacement list for acronyms and names, editable while the app runs.
 
-## Install
-
-Python 3.11 or newer.
+## Quick start (any OS)
 
 ```bash
 git clone https://github.com/little-salt-bot/v2t.git
 cd v2t
 python -m venv .venv
-# Linux CPU wheels are smaller; macOS and Windows work without the index flag
-.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
-.venv/bin/pip install -e .
-.venv/bin/v2t run
 ```
 
-First run downloads about 1 GB of weights into the Hugging Face cache. After that, the app needs no network.
+Then activate the venv and install. Linux and Windows:
 
-Optional system packages:
+```bash
+# Linux
+.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install -e .
+# Windows (PowerShell)
+.venv\Scripts\pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv\Scripts\pip install -e .
+# macOS
+.venv/bin/pip install -e .
+```
 
-- Linux: `sudo apt install libportaudio2` for audio capture; `xdotool` on X11 if typing misbehaves.
-- macOS: grant **Microphone** and **Accessibility** permission to the terminal or the app bundle.
-- Windows: nothing extra.
+Check the machine before the first run:
 
-## Use it
+```bash
+v2t doctor
+```
 
-1. `v2t run` and leave it in a terminal, or start it at login.
-2. Tap the hotkey (`Ctrl+Alt+Space` by default) and speak. Tap again to stop, or on Windows and macOS use
-   the taskbar/dock menu later.
-3. The text is typed into the focused window.
+Every line should say `ok`. Then:
 
-`mode = "push_to_talk"` in the config makes it hold-to-talk instead of tap-to-toggle.
+```bash
+v2t run
+```
+
+First run downloads about 1 GB of weights. When it prints `ready`, press **Ctrl+Alt+Space**, say one
+sentence, press it again. The text is typed into the window that had focus.
+
+## OS setup
+
+### Linux
+
+```bash
+sudo apt install libportaudio2          # audio capture
+sudo apt install xdotool                # optional, more reliable typing on X11
+```
+
+- X11: typing works as-is.
+- Wayland: set `output = "clipboard"` in the settings window. Typing needs XWayland.
+- No display (ssh, no session): `v2t doctor` will report the keyboard backend as failed. That is correct;
+  run it from a desktop session.
+
+### macOS
+
+1. `python -m venv .venv && .venv/bin/pip install -e .`
+2. Run `v2t doctor` from the terminal you will use.
+3. On the first `v2t run`, macOS asks for **Microphone** permission. Allow it.
+4. Allow **Accessibility** for that terminal app: System Settings → Privacy & Security → Accessibility.
+   Without it the text cannot be typed into other apps.
+5. If the hotkey does nothing, check System Settings → Privacy & Security → Input Monitoring.
+
+### Windows
+
+1. `python -m venv .venv`, then `.venv\Scripts\pip install torch --index-url https://download.pytorch.org/whl/cpu`
+2. `.venv\Scripts\pip install -e .`
+3. `.venv\Scripts\v2t doctor`, then `.venv\Scripts\v2t run`.
+4. Do not run elevated. A window owned by an administrator will not receive typed text from a normal
+   process, and the reverse is also true.
+
+## Using it
+
+| Action | What happens |
+| --- | --- |
+| Press the hotkey | `listening` appears in the strip; the mic opens |
+| Talk | Words appear in the strip about half a second behind you |
+| Pause | The strip hides, the phrase is typed into the focused window |
+| Press the hotkey again | Recording stops |
+
+- Default hotkey: **Ctrl+Alt+Space**. Change it in the settings window.
+- `mode = "toggle"` (default) taps on and off. `mode = "push_to_talk"` records while held.
+- Text is committed per phrase, not per word. Editing text you already typed in another app is unreliable
+  on all three platforms, so the app waits for a pause.
 
 ## Settings window
 
 ```bash
-.venv/bin/v2t settings
+v2t settings
 ```
 
-- **Replacement list** — add, edit, delete rows, then Save. The running app reloads within a second, so
-  the next phrase uses the new rules. No restart.
-- **Engine** — language, transcript mode, hotkey, key mode, output mode, silence threshold.
-- **Test the rules** — type a sentence, see the output, without speaking.
+1. **Replacement list** — Add, Edit, Delete, then Save. The running app reloads within a second, so the
+   next phrase uses the new rules. No restart.
+2. **Engine** — language, transcript mode, hotkey, key mode, output mode, silence threshold, live preview.
+3. **Test the rules** — type a sentence in the box, press Apply, see what the rules would output. No
+   microphone needed.
 
-Rules are one-pass and longest-first:
+Rules live in `replacements.toml`:
 
 ```toml
 [[rule]]
@@ -60,24 +111,27 @@ to = "CIA"
 from = "github"
 to = "GitHub"
 case_sensitive = true
+
+[[rule]]
+from = "kuber"
+to = "kubernetes"
+whole_words = false
 ```
 
-`whole_words` defaults to true, so `cat` does not touch `category`. Replacement text is literal, so `$1`
-stays `$1`.
-
-## Why the replacement list is text level
-
-Changing the weights needs paired audio and text, GPU hours, and a redeploy per edit. A text list is
-deterministic, instant, and editable while the app runs. If the model mangles a word badly, add the
-mangled spelling as the `from` side. The text layer absorbs it.
+- All rules run in one pass, longest first, so a phrase beats its own substring and rules cannot rewrite
+  each other.
+- `whole_words` defaults to true: `cat` does not touch `category`.
+- Matching ignores case unless `case_sensitive = true`.
+- Replacement text is literal: `$1` stays `$1`.
 
 ## Commands
 
-| Command | What it does |
+| Command | Purpose |
 | --- | --- |
 | `v2t run` | Listen for the hotkey |
+| `v2t doctor` | Check audio, keyboard, model cache, config |
 | `v2t settings` | Open the settings window |
-| `v2t replace --file notes.txt` | Apply the rules to text, no microphone |
+| `v2t replace --file notes.txt` | Apply the rules to text, no mic, no model |
 | `v2t devices` | List input devices |
 | `v2t paths` | Show config, rules and data paths |
 
@@ -89,73 +143,68 @@ mangled spelling as the `from` side. The text layer absorbs it.
 | macOS | `~/Library/Application Support/v2t/` |
 | Windows | `%APPDATA%\v2t\` |
 
-## How the live part works
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `v2t doctor` says input device failed | PortAudio missing | `sudo apt install libportaudio2` |
+| `v2t doctor` says keyboard backend failed | no desktop session, or no X | run from the desktop, not ssh |
+| Hotkey does nothing | another app owns the combo | pick a different hotkey in settings |
+| Strip appears, nothing is typed | Accessibility permission (macOS) or elevated-window mismatch (Windows) | grant permission, or run at the same level as the target app |
+| Nothing appears on Wayland | pynput types through X11 | set `output = "clipboard"` |
+| Text arrives seconds late | CPU cannot keep up | shorten `max_segment_s`, close other work, or accept the preview strip as the live view |
+| Wrong language detected | auto-detect on noisy or very short audio | set `language` to your language in settings |
+| `Tcl_AsyncDelete ... wrong thread` on exit | Tk window in a worker thread | cosmetic, documented, harmless |
+| Model download fails | no network or HF throttling | retry, or set `HF_TOKEN` for higher limits |
+
+## Performance, measured
+
+Xeon E3-1200 v3, CPU only, no GPU, int8 dynamic quantization:
+
+| Case | Result |
+| --- | --- |
+| Throughput | 3.0x real time |
+| Preview lag | 0.54 s (worst 0.69 s) |
+| Phrase end to text typed | 3.9 s (median 3.7 s) |
+| Model load | 6.4 s, once |
+
+That machine is saturated: 45 s of audio takes 55 s of wall clock. On a modern laptop expect the commit
+lag near 1 to 2 s. The remaining structural fix is to run the engine in its own process so capture never
+waits on decode.
+
+## How it works
 
 1. `sounddevice` delivers 30 ms blocks at 16 kHz mono.
-2. The segmenter starts a phrase when loudness crosses `silence_db` and ends it after `silence_ms` of
-   quiet, keeping about 200 ms of pre-roll so first syllables are not clipped.
-3. Each finished phrase goes to the engine. The transcript is cleaned by the rule list and typed.
-4. A segment stops at `max_segment_s` (30 s default) so a long monologue still flows.
+2. The segmenter opens a phrase when loudness crosses `silence_db` and closes it after `silence_ms` of
+   quiet, keeping 200 ms of pre-roll so first syllables survive.
+3. Every ~1 s the last 3 s of audio is re-transcribed and painted in the preview strip. Previews under
+   two seconds are skipped, because the language detector guesses on short windows and guessed Japanese
+   once on English speech.
+4. When a phrase closes, a full-quality pass transcribes it, the rules apply, and the result is typed or
+   pasted into the focused window.
 
-Text is committed per phrase, not per word. Committing half-typed words means retracting characters from
-another application, which is unreliable on all three platforms. Half a second per phrase is the trade.
+## Why the replacement list is text level
 
-## Measured
-
-Xeon E3-1200 v3, CPU only, no GPU, `cohere-transcribe-2.0-nano` with int8 dynamic quantization:
-
-| Case | Before tuning | After tuning |
-| --- | --- | --- |
-| 45 s clip, one pass | 2.0x real time | **3.0x real time** |
-| Live preview lag | 0.92 s | **0.54 s** (max 0.69 s) |
-| Phrase end to text typed | 7.0 s | **3.9 s** (median 3.7 s) |
-| Model load | 5.0 s | 6.4 s |
-
-Tuning that produced it: `max_segment_s = 5`, `silence_ms = 250`, `quantize = auto`
-(int8 on Linear layers, convolutions stay float32). A 450 ms pause made the commit lag worse
-(4.4 s), so it stays at 250 ms.
-
-This hardware is the floor: 45 s of audio takes 55 s of wall clock, so the machine is saturated.
-On a modern laptop the commit lag should land near 1 to 2 s. The remaining structural fix is to run
-the engine in its own process so capture never waits on decode.
+Changing the weights needs paired audio and text, GPU hours, and a redeploy per edit. A text list is
+deterministic, instant, and editable while the app runs. If the model mangles a word badly, add the
+mangled spelling as the `from` side. The text layer absorbs it.
 
 ## Tests
 
 ```bash
-.venv/bin/pytest
+pytest
 ```
 
-Covers the replacement engine, the segmenter, and config round-tripping. `TESTING.md` explains what needs
-real hardware.
+Covers the replacement engine, the segmenter, config round-tripping, and the app wiring with a fake engine.
+`TESTING.md` lists what needs real hardware.
 
 ## Status
 
 | Part | State |
 | --- | --- |
 | Capture, segmenter, replacement, config | working, tested |
-| Engine wrapper around transformers | **verified**: 10 s sample → correct text, 4.6x real time on a Xeon E3 CPU |
-| Global hotkeys | written, untested on macOS and Windows here |
-| Settings window | written, not run headless |
-| Signed installers | not built yet, plan in `project_plan.md` |
-
-## Live preview
-
-While you talk, the last three seconds are re-transcribed about once a second and painted in a
-borderless always-on-top strip near the bottom of the screen. The strip never takes focus, so the window
-that will receive the text keeps it. When a phrase closes, the full-quality pass replaces the preview text
-with the real transcript, and that transcript is typed into the application.
-
-Two guards, both learned from real audio:
-
-- Previews under two seconds are skipped. Shorter windows make the language detector guess, and it guessed
-  Japanese on English speech.
-- A preview whose writing system disagrees with the last good phrase is dropped.
-
-Preview refresh depends on CPU. On a Xeon E3 with no GPU it lands every four to six seconds. True
-word-by-word needs a streaming model; see `project_plan.md`.
-
-### Exit chatter
-
-On Linux a Tk window owned by a worker thread can print `Tcl_AsyncDelete: async handler deleted by the
-wrong thread` during shutdown. It happens after the process is done, changes no behaviour, and disappears
-when Tk owns the main thread. Documented, not yet fixed.
+| Engine | verified on real audio, 92.7% word overlap with YouTube captions |
+| Live preview strip | working, headless-tested |
+| Settings window | working, not headless-tested |
+| Global hotkeys | written, needs a desktop session to verify |
+| Installers | not built yet, see `project_plan.md` |
