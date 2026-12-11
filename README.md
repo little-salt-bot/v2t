@@ -126,3 +126,25 @@ real hardware.
 | Global hotkeys | written, untested on macOS and Windows here |
 | Settings window | written, not run headless |
 | Signed installers | not built yet, plan in `project_plan.md` |
+
+## Live preview
+
+While you talk, the last three seconds are re-transcribed about once a second and painted in a
+borderless always-on-top strip near the bottom of the screen. The strip never takes focus, so the window
+that will receive the text keeps it. When a phrase closes, the full-quality pass replaces the preview text
+with the real transcript, and that transcript is typed into the application.
+
+Two guards, both learned from real audio:
+
+- Previews under two seconds are skipped. Shorter windows make the language detector guess, and it guessed
+  Japanese on English speech.
+- A preview whose writing system disagrees with the last good phrase is dropped.
+
+Preview refresh depends on CPU. On a Xeon E3 with no GPU it lands every four to six seconds. True
+word-by-word needs a streaming model; see `project_plan.md`.
+
+### Exit chatter
+
+On Linux a Tk window owned by a worker thread can print `Tcl_AsyncDelete: async handler deleted by the
+wrong thread` during shutdown. It happens after the process is done, changes no behaviour, and disappears
+when Tk owns the main thread. Documented, not yet fixed.

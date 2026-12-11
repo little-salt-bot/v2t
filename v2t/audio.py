@@ -84,9 +84,15 @@ class Segmenter:
 class Capture:
     """Owns the input stream and hands finished utterances to a callback."""
 
-    def __init__(self, settings: Settings, on_segment: Callable[[np.ndarray], None]) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        on_segment: Callable[[np.ndarray], None],
+        on_block: Callable[[np.ndarray], None] | None = None,
+    ) -> None:
         self.settings = settings
         self.on_segment = on_segment
+        self.on_block = on_block
         self.segmenter = Segmenter(settings)
         self._stream = None
         self._thread: threading.Thread | None = None
@@ -118,6 +124,8 @@ class Capture:
                 if tail is not None and len(tail):
                     self.on_segment(tail)
                 return
+            if self.on_block is not None:
+                self.on_block(block)
             for segment in self.segmenter.push(block):
                 self.on_segment(segment)
 

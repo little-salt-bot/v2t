@@ -158,6 +158,7 @@ class SettingsWindow(ttk.Frame):
         self.key_mode = tk.StringVar(value=settings.mode)
         self.output = tk.StringVar(value=settings.output)
         self.silence = tk.DoubleVar(value=settings.silence_db)
+        self.preview = tk.BooleanVar(value=settings.preview)
 
         row = 0
         ttk.Label(frame, text="Language").grid(row=row, column=0, sticky="w", pady=3)
@@ -188,6 +189,10 @@ class SettingsWindow(ttk.Frame):
             row=row, column=1, sticky="w"
         )
         row += 1
+        ttk.Checkbutton(frame, text="Live preview window", variable=self.preview).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=3
+        )
+        row += 1
 
         ttk.Button(frame, text="Save engine settings", command=self._save_options).grid(
             row=row, column=0, columnspan=2, pady=(10, 4), sticky="ew"
@@ -214,6 +219,7 @@ class SettingsWindow(ttk.Frame):
         settings.mode = self.key_mode.get()
         settings.output = self.output.get()
         settings.silence_db = float(self.silence.get())
+        settings.preview = bool(self.preview.get())
         settings.rules = self.rules
         settings.save()
         messagebox.showinfo("Saved", f"Wrote {paths.config_file()}")

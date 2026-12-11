@@ -76,6 +76,9 @@ class Settings:
     silence_ms: int = 550
     min_speech_ms: int = 250
     max_segment_s: float = 30.0
+    preview: bool = True
+    preview_window_s: float = 3.0
+    preview_interval_ms: int = 900
     rules: list[Rule] = field(default_factory=list, metadata={"skip_save": True})
 
     @classmethod
@@ -114,5 +117,8 @@ def default_config_toml() -> str:
             "silence_db": -45.0,
             "silence_ms": 550,
             "max_segment_s": 30.0,
+            "preview": True,
+            "preview_window_s": 3.0,
+            "preview_interval_ms": 900,
         }
     )
