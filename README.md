@@ -59,12 +59,17 @@ sudo apt install xdotool                # optional, more reliable typing on X11
 
 ### macOS
 
-1. `python -m venv .venv && .venv/bin/pip install -e .`
-2. Run `v2t doctor` from the terminal you will use.
-3. On the first `v2t run`, macOS asks for **Microphone** permission. Allow it.
-4. Allow **Accessibility** for that terminal app: System Settings → Privacy & Security → Accessibility.
+1. Use Python 3.11 or newer. Check with `python3 --version`. An old `python` (3.9) cannot install
+   this project; use `python3.12 -m venv .venv` or similar.
+2. Homebrew Python does not include tkinter. The settings window and overlay need it:
+   `brew install python-tk@3.13` (match your Python minor version; `python-tk@3.12` for 3.12).
+   If `python -c "import tkinter"` fails, the install is incomplete.
+3. `python -m venv .venv && .venv/bin/pip install -U pip && .venv/bin/pip install -e .`
+4. Run `v2t doctor` from the terminal you will use.
+5. On the first `v2t run`, macOS asks for **Microphone** permission. Allow it.
+6. Allow **Accessibility** for that terminal app: System Settings → Privacy & Security → Accessibility.
    Without it the text cannot be typed into other apps.
-5. If the hotkey does nothing, check System Settings → Privacy & Security → Input Monitoring.
+7. If the hotkey does nothing, check System Settings → Privacy & Security → Input Monitoring.
 
 ### Windows
 
