@@ -7,79 +7,135 @@ has focus. The model runs on your machine: no account, no API key, no network af
 - Live preview strip while you talk, accurate punctuated text when you pause.
 - Replacement list for acronyms and names, editable while the app runs.
 
-## Quick start (any OS)
+## Requirements
+
+| Item | Value |
+| --- | --- |
+| Python | 3.11 or newer |
+| Disk | 2 GB free: 912 MB of weights and the rest for torch |
+| RAM | 4 GB |
+| Network | required once, for the model download |
+
+## Install
+
+Five steps. Run every command from the repository root.
+
+### Step 1: Clone the repository
 
 ```bash
 git clone https://github.com/little-salt-bot/v2t.git
 cd v2t
-python -m venv .venv
 ```
 
-Then activate the venv and install. Linux and Windows:
+### Step 2: Create the virtual environment
 
 ```bash
-# Linux
+python3 -m venv .venv
+```
+
+`python3` must be 3.11 or newer. Check it with `python3 -V`.
+
+### Step 3: Install the package
+
+Linux and macOS:
+
+```bash
+.venv/bin/pip install -U pip
+.venv/bin/pip install -e .
+```
+
+Windows PowerShell:
+
+```powershell
+.venv\Scripts\pip install -U pip
+.venv\Scripts\pip install -e .
+```
+
+On Linux, install the CPU-only torch wheel first. It saves about 1.5 GB:
+
+```bash
 .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install -e .
-# Windows (PowerShell)
+```
+
+On Windows, use the same index with the Windows pip:
+
+```powershell
 .venv\Scripts\pip install torch --index-url https://download.pytorch.org/whl/cpu
 .venv\Scripts\pip install -e .
-# macOS
-.venv/bin/pip install -e .
 ```
 
-Check the machine before the first run:
+`pip install -e .` needs pip 21.3 or newer. Step 3 upgrades pip first. If the command fails with
+`File "setup.py" or "setup.cfg" not found`, pip is too old.
+
+### Step 4: Install the system packages
+
+Linux:
 
 ```bash
-v2t doctor
+sudo apt install libportaudio2
+sudo apt install xdotool          # optional, more reliable typing on X11
 ```
 
-Every line should say `ok`. Then:
+macOS:
 
 ```bash
-v2t run
+brew install python-tk@3.13
 ```
 
-First run downloads about 1 GB of weights. When it prints `ready`, press **Ctrl+Alt+Space**, say one
-sentence, press it again. The text is typed into the window that had focus.
+The settings window and the overlay use tkinter. Homebrew Python does not include tkinter.
+Match the formula to your Python minor version: `python-tk@3.12` for Python 3.12.
+Check it with `python3 -c "import tkinter"`.
 
-## OS setup
+### Step 5: Verify the install
+
+```bash
+.venv/bin/v2t doctor
+```
+
+Every line must say `ok`. Fix a failed line before you go on.
+
+## First run
+
+```bash
+.venv/bin/v2t run
+```
+
+The first run downloads 912 MB of weights. The command prints `ready` when the model is loaded.
+
+Press **Ctrl+Alt+Space**, say one sentence, and press it again. The text is typed into the window that
+had focus.
+
+If the download hangs, see [Model download](#model-download).
+
+## Platform setup
 
 ### Linux
 
-```bash
-sudo apt install libportaudio2          # audio capture
-sudo apt install xdotool                # optional, more reliable typing on X11
-```
-
 - X11: typing works as-is.
 - Wayland: set `output = "clipboard"` in the settings window. Typing needs XWayland.
-- No display (ssh, no session): `v2t doctor` will report the keyboard backend as failed. That is correct;
-  run it from a desktop session.
+- No display: `v2t doctor` reports the keyboard backend as failed. This is correct. Run v2t from a
+  desktop session, not from ssh.
 
 ### macOS
 
-1. Use Python 3.11 or newer. Check with `python3 --version`. An old `python` (3.9) cannot install
-   this project; use `python3.12 -m venv .venv` or similar.
-2. Homebrew Python does not include tkinter. The settings window and overlay need it:
-   `brew install python-tk@3.13` (match your Python minor version; `python-tk@3.12` for 3.12).
-   If `python -c "import tkinter"` fails, the install is incomplete.
-3. `python -m venv .venv && .venv/bin/pip install -U pip && .venv/bin/pip install -e .`
-4. Run `v2t doctor` from the terminal you will use.
-5. On the first `v2t run`, macOS asks for **Microphone** permission. Allow it.
-6. Allow **Accessibility** for that terminal app: System Settings → Privacy & Security → Accessibility.
-   Without it the text cannot be typed into other apps.
-7. If the hotkey does nothing, check System Settings → Privacy & Security → Input Monitoring.
+macOS asks for three permissions. Grant them once.
+
+1. **Microphone**: allow the prompt on the first `v2t run`.
+2. **Accessibility**: allow it for the terminal app. Go to System Settings → Privacy & Security →
+   Accessibility. Without it v2t cannot type into other apps.
+3. **Input Monitoring**: allow it for the terminal app if the hotkey does nothing. Go to System
+   Settings → Privacy & Security → Input Monitoring.
 
 ### Windows
 
-1. `python -m venv .venv`, then `.venv\Scripts\pip install torch --index-url https://download.pytorch.org/whl/cpu`
-2. `.venv\Scripts\pip install -e .`
-3. `.venv\Scripts\v2t doctor`, then `.venv\Scripts\v2t run`.
-4. Do not run elevated. A window owned by an administrator will not receive typed text from a normal
-   process, and the reverse is also true.
+Do not run v2t as administrator. A window owned by an administrator does not receive text from a
+normal process. The reverse is also true.
 
 ## Using it
+
+The commands below assume the venv is active. If it is not, use `.venv/bin/v2t` instead of `v2t`.
+On Windows, use `.venv\Scripts\v2t`.
 
 | Action | What happens |
 | --- | --- |
@@ -171,6 +227,10 @@ whole_words = false
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
+| `ModuleNotFoundError: No module named '_tkinter'` | Homebrew Python ships no tkinter | `brew install python-tk@3.13`, then recreate the venv |
+| `ERROR: File "setup.py" or "setup.cfg" not found` | pip older than 21.3 | `.venv/bin/pip install -U pip`, then retry |
+| `OSError: Can't load the model ... pytorch_model.bin` | transformers older than 5.27.0 | `.venv/bin/pip install -U "transformers[torch,audio]>=5.27.0"` |
+| Download stops at `reconstructing file` and 0% | the Xet backend stalls | see [Model download](#model-download) |
 | `v2t doctor` says input device failed | PortAudio missing | `sudo apt install libportaudio2` |
 | `v2t doctor` says keyboard backend failed | no desktop session, or no X | run from the desktop, not ssh |
 | Hotkey does nothing | another app owns the combo | pick a different hotkey in settings |
@@ -179,7 +239,41 @@ whole_words = false
 | Text arrives seconds late | CPU cannot keep up | shorten `max_segment_s`, close other work, or accept the preview strip as the live view |
 | Wrong language detected | auto-detect on noisy or very short audio | set `language` to your language in settings |
 | `Tcl_AsyncDelete ... wrong thread` on exit | Tk window in a worker thread | cosmetic, documented, harmless |
-| Model download fails | no network or HF throttling | retry, or set `HF_TOKEN` for higher limits |
+
+### Model download
+
+The model is 912 MB. The download needs network once. After it, v2t runs offline.
+
+Try these fixes in order. Stop when the download completes.
+
+1. **Disable the Xet backend.** v2t shows `reconstructing file` and stays at 0% when Xet stalls.
+
+   ```bash
+   .venv/bin/pip install -U huggingface_hub
+   export HF_HUB_DISABLE_XET=1
+   .venv/bin/hf download CohereLabs/cohere-transcribe-2.0-nano
+   ```
+
+2. **Turn off iCloud Private Relay.** Go to System Settings → Apple Account → iCloud → Private Relay.
+   Private Relay can stall large downloads.
+
+3. **Turn off the VPN or the DNS filter.** Test the connection with `curl`:
+
+   ```bash
+   curl -L -o /dev/null "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/resolve/main/model.safetensors"
+   ```
+
+   The speed must stay above 1 MB/s. If it drops to zero, the problem is the network.
+
+4. **Delete the partial file.** A stopped download leaves a broken cache entry.
+
+   ```bash
+   rm -rf ~/.cache/huggingface/hub/models--CohereLabs--cohere-transcribe-2.0-nano
+   ```
+
+5. **Check the disk space.** `df -h ~`. The download needs 2 GB free.
+
+Set `HF_TOKEN` to use a Hugging Face token. A token raises the rate limit.
 
 ## Performance, measured
 
