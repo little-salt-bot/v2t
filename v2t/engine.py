@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 from typing import Any
 
@@ -30,6 +31,10 @@ class Engine:
         self._lock = threading.Lock()
         self._processor: Any = None
         self._model: Any = None
+        self.notes: list[str] = []
+
+    def log_note(self, message: str) -> None:
+        self.notes.append(message)
 
     def load(self) -> None:
         if self._model is not None:
@@ -44,6 +49,15 @@ class Engine:
             self.settings.model, dtype=dtype
         ).to(device)
         model.eval()
+
+        if device == "cpu" and self.settings.quantize != "off":
+            # int8 on Linear layers only; the convolutions stay float32, which keeps
+            # the encoder stable. Ceiling: dynamic quantization, not static calibration.
+            import torch.ao.quantization as quant
+
+            model = quant.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8)
+            self.log_note("int8 dynamic quantization on CPU")
+        torch.set_num_threads(max(1, (os.cpu_count() or 4) - 0))
         self._processor, self._model = processor, model
         self.device = device
 

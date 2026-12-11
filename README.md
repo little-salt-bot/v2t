@@ -102,11 +102,22 @@ another application, which is unreliable on all three platforms. Half a second p
 
 ## Measured
 
-On a Xeon E3-1200 v3, CPU only, no GPU, `cohere-transcribe-2.0-nano`:
+Xeon E3-1200 v3, CPU only, no GPU, `cohere-transcribe-2.0-nano` with int8 dynamic quantization:
 
-- model load: 5.0 s (once)
-- 10 s of audio: 2.2 s
-- 4.6x real time, so a typical 4 s phrase lands about 0.9 s after you stop talking
+| Case | Before tuning | After tuning |
+| --- | --- | --- |
+| 45 s clip, one pass | 2.0x real time | **3.0x real time** |
+| Live preview lag | 0.92 s | **0.54 s** (max 0.69 s) |
+| Phrase end to text typed | 7.0 s | **3.9 s** (median 3.7 s) |
+| Model load | 5.0 s | 6.4 s |
+
+Tuning that produced it: `max_segment_s = 5`, `silence_ms = 250`, `quantize = auto`
+(int8 on Linear layers, convolutions stay float32). A 450 ms pause made the commit lag worse
+(4.4 s), so it stays at 250 ms.
+
+This hardware is the floor: 45 s of audio takes 55 s of wall clock, so the machine is saturated.
+On a modern laptop the commit lag should land near 1 to 2 s. The remaining structural fix is to run
+the engine in its own process so capture never waits on decode.
 
 ## Tests
 

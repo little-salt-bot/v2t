@@ -73,9 +73,10 @@ class Settings:
     sample_rate: int = 16000
     block_ms: int = 30
     silence_db: float = -45.0
-    silence_ms: int = 550
-    min_speech_ms: int = 250
-    max_segment_s: float = 30.0
+    silence_ms: int = 250
+    min_speech_ms: int = 200
+    max_segment_s: float = 5.0
+    quantize: str = "auto"   # auto: int8 on CPU, off elsewhere
     preview: bool = True
     preview_window_s: float = 3.0
     preview_interval_ms: int = 900
