@@ -56,6 +56,22 @@ def test_max_length_forces_a_cut():
     assert len(out) >= 2
 
 
+def test_long_phrase_is_cut_at_the_quietest_block():
+    segmenter = Segmenter(settings(max_segment_s=1.0))
+    out = []
+    quiet_index = 0
+    for index in range(34):
+        block = tone()
+        if index == 28:
+            block = np.full(BLOCK, 0.02, dtype=np.float32)  # the quietest block
+            quiet_index = index
+        out += segmenter.push(block)
+    assert len(out) == 1
+    # the cut lands right after the quiet block, and the rest stays queued
+    assert len(out[0]) == BLOCK * (quiet_index + 1)
+    assert segmenter._speech, "the remainder must be kept for the next phrase"
+
+
 def test_flush_returns_tail():
     segmenter = Segmenter(settings())
     for _ in range(10):

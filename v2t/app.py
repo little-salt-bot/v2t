@@ -52,6 +52,7 @@ class App:
         self._buffer: deque[np.ndarray] = deque()
         self._buffer_lock = threading.Lock()
         self._last_text = ""
+        self._script_history: list[float] = []
         self._preview_pause = threading.Event()
         self._shutdown = threading.Event()
         self._running = False
@@ -156,7 +157,14 @@ class App:
             if audio is None:
                 return
             try:
+                started = time.perf_counter()
                 raw = self.engine.transcribe(audio)
+                decode_s = time.perf_counter() - started
+                self.log(f"[{len(audio) / self.settings.sample_rate:.1f}s audio, {decode_s:.2f}s decode]")
+                if not self._plausible(raw):
+                    self.log(f"dropped a stray-language phrase: {raw[:60]}")
+                    self._preview_pause.clear()
+                    continue
                 self._last_text = raw
                 text = self.replacer.apply(raw)
                 if text:
@@ -188,6 +196,29 @@ class App:
             if text and self._same_script(text, self._last_text) and not self._preview_pause.is_set():
                 tail = text[-220:]
                 self.ui.update(("\u2026 " if len(text) > len(tail) else "") + tail)
+
+    def _plausible(self, text: str) -> bool:
+        """Reject a phrase in a different writing system than the session so far.
+
+        Ceiling: an ASCII ratio, not language identification. A user who switches
+        language mid-session needs the guard off; that is why the history is short.
+        """
+        ratio = self._ascii_ratio(text)
+        if len(self._script_history) < 2:
+            self._script_history.append(ratio)
+            return True
+        recent = sorted(self._script_history[-5:])
+        if abs(ratio - recent[len(recent) // 2]) > 0.5:
+            return False
+        self._script_history.append(ratio)
+        return True
+
+    @staticmethod
+    def _ascii_ratio(text: str) -> float:
+        letters = [c for c in text if c.isalpha()]
+        if not letters:
+            return 1.0
+        return sum(1 for c in letters if c.isascii()) / len(letters)
 
     def _same_script(self, text: str, reference: str) -> bool:
         """Drop previews whose writing system disagrees with the last good phrase.

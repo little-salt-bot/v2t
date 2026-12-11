@@ -59,8 +59,12 @@ class Segmenter:
         too_long = len(self._speech) >= self.max_blocks
         long_enough = len(self._speech) - self._quiet_run >= self.min_blocks
 
-        if (ended and long_enough) or too_long:
+        if ended and long_enough:
             done.append(self._finish())
+        elif too_long:
+            # Cutting mid-word invents words, so cut at the quietest block near the end
+            # of the window and keep the remainder for the next phrase.
+            done.append(self._finish_at_quietest())
         elif ended:
             self._reset()
         return done
@@ -69,6 +73,17 @@ class Segmenter:
         if not self._active or not self._speech:
             return None
         return self._finish()
+
+    def _finish_at_quietest(self, lookback: int = 15) -> np.ndarray:
+        window = self._speech[-lookback:] if len(self._speech) > lookback else self._speech
+        levels = [to_db(block) for block in window]
+        cut = len(self._speech) - len(window) + min(range(len(levels)), key=levels.__getitem__) + 1
+        audio = np.concatenate(self._speech[:cut])
+        remainder = self._speech[cut:]
+        self._speech = remainder
+        self._quiet_run = 0
+        self._active = bool(remainder)
+        return audio
 
     def _finish(self) -> np.ndarray:
         audio = np.concatenate(self._speech)

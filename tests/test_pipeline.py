@@ -78,6 +78,25 @@ def test_preview_paints_and_stops_on_segment():
     assert emitted
 
 
+def test_stray_language_phrase_is_dropped():
+    app, emitted, _ui = make_app()
+    app._start_worker()
+    app._script_history = [1.0, 1.0, 1.0]
+    app.engine.text = "\u3059\u3002"  # a short CJK fragment on English audio
+    app._on_segment(np.zeros(16000, dtype=np.float32))
+    app._jobs.put(None)
+    app._worker.join(timeout=5)
+    assert emitted == []
+
+
+def test_stdout_output_prints_instead_of_typing(capsys):
+    from v2t.typer import emit
+
+    settings = Settings(output="stdout")
+    emit("plain text ", settings)
+    assert capsys.readouterr().out == "plain text \n"
+
+
 def test_buffer_is_trimmed_to_the_window():
     app, _emitted, _ui = make_app()
     for _ in range(200):

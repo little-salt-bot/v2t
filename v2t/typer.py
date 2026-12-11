@@ -36,7 +36,9 @@ def paste_text(text: str) -> None:
 def emit(text: str, settings: Settings) -> None:
     if not text:
         return
-    if settings.output == "clipboard":
+    if settings.output == "stdout":
+        print(text, flush=True)  # pipe friendly: text only, no prefix
+    elif settings.output == "clipboard":
         paste_text(text)
     else:
         type_text(text)

@@ -21,7 +21,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command")
 
-    sub.add_parser("run", help="start listening")
+    run = sub.add_parser("run", help="start listening")
+    run.add_argument("--stdout", action="store_true", help="print the text instead of typing it")
+    run.add_argument("--no-preview", action="store_true", help="do not open the preview strip")
     sub.add_parser("settings", help="open the settings window")
     sub.add_parser("devices", help="list input devices")
     sub.add_parser("paths", help="show file locations")
@@ -36,7 +38,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run":
         from .app import App
 
-        App(Settings.load()).run()
+        settings = Settings.load()
+        if args.stdout:
+            settings.output = "stdout"
+        if args.no_preview:
+            settings.preview = False
+
+        ui = None
+        if settings.preview:
+            from .overlay import Overlay
+
+            ui = Overlay()
+
+        # In stdout mode keep stdout clean for the text, send the chatter to stderr.
+        log = (lambda message: print(message, file=sys.stderr, flush=True)) if settings.output == "stdout" else print
+        App(settings, log=log, ui=ui).run()
         return 0
     if args.command == "settings":
         from .settings import main as settings_main

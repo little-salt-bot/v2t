@@ -88,6 +88,25 @@ sudo apt install xdotool                # optional, more reliable typing on X11
 - Text is committed per phrase, not per word. Editing text you already typed in another app is unreliable
   on all three platforms, so the app waits for a pause.
 
+## Dry run: see the text without typing
+
+To check how it feels before trusting it with a real text field:
+
+```bash
+v2t run --stdout
+```
+
+- The transcript goes to **stdout**, one line per phrase. Nothing is typed anywhere.
+- Timing and status go to stderr, so the text can be piped or logged:
+
+```bash
+v2t run --stdout | tee -a dictation.log
+v2t run --stdout --no-preview        # no strip either, text only
+```
+
+Every committed line is preceded on stderr by `[4.2s audio, 0.9s decode]`, which is the cheapest way to
+see whether the machine keeps up.
+
 ## Settings window
 
 ```bash
