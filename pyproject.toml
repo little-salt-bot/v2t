@@ -5,7 +5,7 @@ description = "Live push-to-talk dictation for Windows, macOS and Linux. Cohere 
 requires-python = ">=3.11"
 dependencies = [
   "torch>=2.4",
-  "transformers>=5.4",
+  "transformers[torch,audio]>=5.27.0",
   "numpy>=1.26",
   "sounddevice>=0.5",
   "pynput>=1.8",
